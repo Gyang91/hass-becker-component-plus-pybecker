@@ -128,6 +128,11 @@ class TravelCalculator:
         if self._travel_to_position is None or self._last_known_position is None:
             return self._last_known_position
         relative_position = self._travel_to_position - self._last_known_position
+        if relative_position == 0:
+            # Nothing left to travel (stopped, or already there). Without
+            # this the remaining travel time below is 0, and dividing by it
+            # fails whenever the clock has not moved past the timestamp.
+            return self._travel_to_position
 
         def position_reached_or_exceeded(relative_position: int) -> bool:
             """Return if designated position was reached."""

@@ -2,7 +2,7 @@
 
 import asyncio
 import threading
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from custom_components.becker import _packet_callback
 from custom_components.becker.pybecker.becker import Becker
@@ -117,12 +117,11 @@ async def test_list_and_init_units_keep_database_off_the_event_loop() -> None:
     becker, threads = _controller_recording_db_threads()
     becker.db.get_unit.side_effect = None
     becker.db.get_unit.return_value = ["12345", 0, 0]
-    becker.stop = MagicMock(side_effect=lambda _channel: asyncio.sleep(0))
+    becker.stop = AsyncMock()
     loop_thread = threading.current_thread().name
 
     await becker.list_units()
-    with patch("custom_components.becker.pybecker.becker.asyncio.sleep") as sleep:
-        sleep.side_effect = lambda _s: asyncio.sleep(0)
+    with patch("custom_components.becker.pybecker.becker.asyncio.sleep", new=AsyncMock()):
         await becker.init_unconfigured_unit("1:1")
 
     becker.db.set_unit.assert_called_once()
