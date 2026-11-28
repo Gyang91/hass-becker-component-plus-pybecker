@@ -241,7 +241,7 @@ class BeckerEntity(BeckerStickEntity, CoverEntity, RestoreEntity):
         self._tilt_intermediate = tilt_intermediate
         self._tilt_blind = tilt_blind
         self._tilt_time_blind = tilt_time_blind
-        self._tilt_timeout = time.time()
+        self._tilt_timeout = time.monotonic()
         if tilt_intermediate or tilt_blind:
             self._cover_features |= CoverEntityFeature.OPEN_TILT | CoverEntityFeature.CLOSE_TILT
         if tilt_blind:
@@ -483,21 +483,21 @@ class BeckerEntity(BeckerStickEntity, CoverEntity, RestoreEntity):
             cmd_arg = packet.group('command') + packet.group('argument')
             if command == COMMANDS['halt']:
                 self._travel_stop()
-            elif command == COMMANDS['release'] and self._tilt_timeout > time.time():
+            elif command == COMMANDS['release'] and self._tilt_timeout > time.monotonic():
                 if self._tilt_blind and (self.is_opening or self.is_closing):
                     self._travel_stop()
             elif cmd_arg == COMMANDS['up_intermediate'] and self._intermediate_position:
                 self._travel_to_position(self._intermediate_pos_up)
-                self._tilt_timeout = time.time()        # reset timeout
+                self._tilt_timeout = time.monotonic()        # reset timeout
             elif command == COMMANDS['up']:
                 self._travel_to_position(OPEN_POSITION)
-                self._tilt_timeout = time.time() + TILT_RECEIVE_TIMEOUT
+                self._tilt_timeout = time.monotonic() + TILT_RECEIVE_TIMEOUT
             elif cmd_arg == COMMANDS['down_intermediate'] and self._intermediate_position:
                 self._travel_to_position(self._intermediate_pos_down)
-                self._tilt_timeout = time.time()        # reset timeout
+                self._tilt_timeout = time.monotonic()        # reset timeout
             elif command == COMMANDS['down']:
                 self._travel_to_position(CLOSED_POSITION)
-                self._tilt_timeout = time.time() + TILT_RECEIVE_TIMEOUT
+                self._tilt_timeout = time.monotonic() + TILT_RECEIVE_TIMEOUT
 
     async def _async_stop_travel(self, _):
         """Stop the cover callack."""

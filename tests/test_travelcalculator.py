@@ -63,7 +63,7 @@ def test_start_travel_up_and_down_helpers() -> None:
 def test_current_position_interpolates_during_downward_travel() -> None:
     tc = TravelCalculator(20, 10)
     with patch(
-        "custom_components.becker.travelcalculator.time.time",
+        "custom_components.becker.travelcalculator.time.monotonic",
         side_effect=[100.0, 100.0, 105.0, 105.0],
     ):
         tc.set_position(0)
@@ -74,7 +74,7 @@ def test_current_position_interpolates_during_downward_travel() -> None:
 def test_current_position_interpolates_during_upward_travel() -> None:
     tc = TravelCalculator(20, 10)
     with patch(
-        "custom_components.becker.travelcalculator.time.time",
+        "custom_components.becker.travelcalculator.time.monotonic",
         side_effect=[100.0, 100.0, 102.5, 102.5],
     ):
         tc.set_position(100)
@@ -85,7 +85,7 @@ def test_current_position_interpolates_during_upward_travel() -> None:
 def test_current_position_returns_target_after_elapsed_time() -> None:
     tc = TravelCalculator(20, 10)
     with patch(
-        "custom_components.becker.travelcalculator.time.time",
+        "custom_components.becker.travelcalculator.time.monotonic",
         side_effect=[100.0, 100.0, 121.0],
     ):
         tc.set_position(0)
@@ -111,7 +111,7 @@ def test_position_reached_or_exceeded_short_circuit() -> None:
 def test_stop_freezes_current_position() -> None:
     tc = TravelCalculator(20, 10)
     with patch(
-        "custom_components.becker.travelcalculator.time.time",
+        "custom_components.becker.travelcalculator.time.monotonic",
         side_effect=[100.0, 100.0, 105.0, 105.0, 105.0],
     ):
         tc.set_position(0)
@@ -137,3 +137,24 @@ def test_equality_compares_internal_state() -> None:
     assert first == second
     second.set_position(50)
     assert first != second
+
+
+def test_wall_clock_jump_does_not_move_the_estimated_position() -> None:
+    """An NTP step mid-travel must not make the cover look stuck or arrived.
+
+    Durations come from the monotonic clock; the wall clock is free to jump.
+    """
+    tc = TravelCalculator(20, 10)
+    with (
+        patch(
+            "custom_components.becker.travelcalculator.time.monotonic",
+            side_effect=[100.0, 100.0, 105.0, 105.0],
+        ),
+        patch(
+            "custom_components.becker.travelcalculator.time.time",
+            side_effect=AssertionError("wall clock used for a duration"),
+        ),
+    ):
+        tc.set_position(0)
+        tc.start_travel(100)
+        assert tc.current_position() == 25

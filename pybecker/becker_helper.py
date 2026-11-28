@@ -110,7 +110,7 @@ class BeckerConnection():
         """
         self._device, self._is_serial = self._validate_device(device)
         self._connection = self._build_serial()
-        self._last_rebuild_attempt = 0.0
+        self._last_rebuild_attempt = float("-inf")  # never tried yet
         self._open(strict=strict)
 
     def _build_serial(self):
@@ -211,7 +211,7 @@ class BeckerConnection():
         it from scratch periodically works around this without requiring a
         full Home Assistant restart.
         """
-        now = time.time()
+        now = time.monotonic()
         if now - self._last_rebuild_attempt < self.RECONNECT_REBUILD_INTERVAL:
             return
         self._last_rebuild_attempt = now
@@ -292,7 +292,7 @@ class BeckerCommunicator(threading.Thread):
         self._connection = BeckerConnection(device=device)
         self._read_buffer = bytes()
         # timeout will be used within thread only
-        self._timeout = time.time()
+        self._timeout = time.monotonic()
 
     def run(self) -> None:
         '''Run BeckerCommunicator thread.'''
@@ -311,14 +311,14 @@ class BeckerCommunicator(threading.Thread):
                     )
                     data = bytes()
                 if len(data) > 0:
-                    self._timeout = time.time() + COMMUNICATION_TIMEOUT
+                    self._timeout = time.monotonic() + COMMUNICATION_TIMEOUT
                 self._read_buffer += data
                 self._parse()
 
             # Send one pending packet at a time once the protocol timeout has
             # expired. Keep a failed packet pending so a transient USB/network
             # failure cannot silently drop a rolling-code command.
-            if self._timeout < time.time():
+            if self._timeout < time.monotonic():
                 if pending_packet is None:
                     try:
                         pending_packet = self._write_queue.get(block=False)
@@ -335,7 +335,7 @@ class BeckerCommunicator(threading.Thread):
                             err,
                         )
                     else:
-                        self._timeout = time.time() + COMMUNICATION_TIMEOUT
+                        self._timeout = time.monotonic() + COMMUNICATION_TIMEOUT
                         self._log(pending_packet, "Sent packet: ")
                         pending_packet = None
 
