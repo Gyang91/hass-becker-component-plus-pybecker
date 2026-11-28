@@ -158,3 +158,24 @@ def test_wall_clock_jump_does_not_move_the_estimated_position() -> None:
         tc.set_position(0)
         tc.start_travel(100)
         assert tc.current_position() == 25
+
+
+def test_a_stopped_cover_reports_its_position_whatever_the_clock_says() -> None:
+    """Nothing left to travel: no division by the zero remaining travel time.
+
+    The monotonic clock starts near zero at boot, so "now" can be at or before
+    a stop's timestamp (CI runners right after boot; the same clock tick).
+    """
+    tc = TravelCalculator(20, 10)
+    with patch(
+        "custom_components.becker.travelcalculator.time.monotonic",
+        side_effect=[100.0, 100.0, 105.0, 105.0, 105.0],
+    ):
+        tc.set_position(0)
+        tc.start_travel(100)
+        tc.stop()
+
+    with patch(
+        "custom_components.becker.travelcalculator.time.monotonic", return_value=50.0
+    ):
+        assert tc.current_position() == 25
