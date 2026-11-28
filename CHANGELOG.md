@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.2](https://github.com/Gyang91/hass-becker-component-plus-pybecker/compare/v1.3.1...v1.3.2) (2026-11-28)
+
+
+### Bug Fixes
+
+* A stopped cover no longer fails to report its position ([f264e46](https://github.com/Gyang91/hass-becker-component-plus-pybecker/commit/f264e46a5498b8571a771a8234436c6d7b7e3188))
+* Keep the rolling-code database off the event loop ([112d862](https://github.com/Gyang91/hass-becker-component-plus-pybecker/commit/112d86267dcbab049be7f1fc93501422e9a19d9b))
+* Only administrators can download the rolling-code database ([81124e0](https://github.com/Gyang91/hass-becker-component-plus-pybecker/commit/81124e06bdd9137b8a9c91ba290c219c6549b28a))
+* Time RF pacing, reconnects and travel on the monotonic clock ([85272c5](https://github.com/Gyang91/hass-becker-component-plus-pybecker/commit/85272c587f4cabd33978444aad57a060b2c8fa6f))
+
 ## [1.3.1](https://github.com/Gyang91/hass-becker-component-plus-pybecker/compare/v1.3.0...v1.3.1) (2026-11-04)
 
 
