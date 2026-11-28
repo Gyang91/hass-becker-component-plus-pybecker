@@ -572,7 +572,7 @@ async def test_remote_release_stops_tilt_blind_during_tilt_window() -> None:
     entity._tilt_timeout = 200
 
     with (
-        patch("custom_components.becker.cover.time.time", return_value=100),
+        patch("custom_components.becker.cover.time.monotonic", return_value=100),
         patch.object(
             type(entity),
             "is_opening",

@@ -353,7 +353,7 @@ def test_maybe_rebuild_is_rate_limited() -> None:
     connection._connection = MagicMock()
 
     with patch(
-        "custom_components.becker.pybecker.becker_helper.time.time",
+        "custom_components.becker.pybecker.becker_helper.time.monotonic",
         return_value=105.0,
     ):
         connection._build_serial = MagicMock()
@@ -373,7 +373,7 @@ def test_maybe_rebuild_replaces_transport() -> None:
     connection._build_serial = MagicMock(return_value=new_transport)
 
     with patch(
-        "custom_components.becker.pybecker.becker_helper.time.time",
+        "custom_components.becker.pybecker.becker_helper.time.monotonic",
         return_value=100.0,
     ):
         connection._maybe_rebuild()
@@ -394,7 +394,7 @@ def test_maybe_rebuild_keeps_old_transport_when_build_fails() -> None:
     )
 
     with patch(
-        "custom_components.becker.pybecker.becker_helper.time.time",
+        "custom_components.becker.pybecker.becker_helper.time.monotonic",
         return_value=100.0,
     ):
         connection._maybe_rebuild()
@@ -527,7 +527,7 @@ def test_maybe_rebuild_tolerates_close_failure() -> None:
     connection._build_serial = MagicMock(return_value=new_transport)
 
     with patch(
-        "custom_components.becker.pybecker.becker_helper.time.time",
+        "custom_components.becker.pybecker.becker_helper.time.monotonic",
         return_value=100.0,
     ):
         connection._maybe_rebuild()
@@ -586,7 +586,7 @@ def test_communicator_constructor_initializes_runtime_state() -> None:
             return_value=connection,
         ) as connection_cls,
         patch(
-            "custom_components.becker.pybecker.becker_helper.time.time",
+            "custom_components.becker.pybecker.becker_helper.time.monotonic",
             return_value=123.5,
         ),
     ):
@@ -612,3 +612,4 @@ def test_communicator_constructor_initializes_runtime_state() -> None:
     assert communicator._stop_flag.is_set() is False
     assert communicator._force_stop_flag.is_set() is False
     assert communicator._last_available is None
+
