@@ -95,3 +95,21 @@ async def test_download_unknown_entry(
     resp = await client.get("/api/becker/download/does-not-exist/json")
 
     assert resp.status == 404
+
+
+@pytest.mark.parametrize("fmt", ["json", "db"])
+async def test_download_needs_an_admin(
+    hass: HomeAssistant,
+    mock_becker,
+    real_db: str,
+    hass_client: Callable[..., Awaitable[ClientSession]],
+    hass_read_only_access_token: str,
+    fmt: str,
+) -> None:
+    """A signed-in user who is not an admin cannot fetch the rolling codes."""
+    entry = await _setup(hass, real_db, mock_becker)
+    client = await hass_client(hass_read_only_access_token)
+
+    resp = await client.get(f"/api/becker/download/{entry.entry_id}/{fmt}")
+
+    assert resp.status == 401

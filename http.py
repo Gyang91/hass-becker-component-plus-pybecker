@@ -6,7 +6,7 @@ from pathlib import Path
 
 from aiohttp import web
 from aiohttp.hdrs import CONTENT_DISPOSITION
-from homeassistant.components.http import KEY_HASS, HomeAssistantView
+from homeassistant.components.http import KEY_HASS, HomeAssistantView, require_admin
 from homeassistant.const import CONF_FILENAME
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
@@ -21,6 +21,10 @@ class BeckerDownloadView(HomeAssistantView):
     url = "/api/becker/download/{entry_id}/{fmt}"
     name = "api:becker:download"
 
+    # Admins only: the database holds each cover's rolling-code unit and
+    # counter, enough to act as its remote. Signed links from the options
+    # flow carry the admin who opened it.
+    @require_admin
     async def get(
         self, request: web.Request, entry_id: str, fmt: str
     ) -> web.StreamResponse:
