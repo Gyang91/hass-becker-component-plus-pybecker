@@ -6,6 +6,10 @@ version: 2
 updates:
   - package-ecosystem: pip
     directory: /
+    # A new version waits a week: compromised releases are usually
+    # caught and pulled within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
@@ -19,6 +23,10 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    # A new version waits a week: compromised releases are usually
+    # caught and pulled within days. Security updates do not wait.
+    cooldown:
+      default-days: 7
     schedule:
       interval: weekly
       day: monday
