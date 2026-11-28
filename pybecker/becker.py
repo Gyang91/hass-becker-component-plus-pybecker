@@ -93,6 +93,16 @@ class Becker:
         self.communicator.close()
         self.db.close()
 
+    @staticmethod
+    async def _db(method, *args):
+        """Run a database call in a worker thread.
+
+        Each write commits to SQLite, which waits on the disk (an SD card on
+        many Home Assistant hosts); that must not stall the event loop.
+        Database serializes its own connection, so any thread may call it.
+        """
+        return await asyncio.to_thread(method, *args)
+
     async def write(self, codes):
         """Queue RF packets without blocking Home Assistant's event loop."""
         for code in codes:
@@ -174,7 +184,7 @@ class Becker:
                 code = generate_code(channel, unit, COMMAND_DOWN)
 
             unit[1] += 1
-            self.db.set_unit(unit, test)
+            await self._db(self.db.set_unit, unit, test)
             await self.write([code])
 
             await asyncio.sleep(int(mt.group(2)))
@@ -182,7 +192,7 @@ class Becker:
             # stop moving
             code = generate_code(channel, unit, COMMAND_HALT)
             unit[1] += 1
-            self.db.set_unit(unit, test)
+            await self._db(self.db.set_unit, unit, test)
             await self.write([code])
             return
 
@@ -196,7 +206,7 @@ class Becker:
         # Persist the counter before queueing: once a code may reach the
         # motor, its rolling-code value must never be reused, even if
         # queueing fails part-way through a multi-packet command.
-        self.db.set_unit(unit, test)
+        await self._db(self.db.set_unit, unit, test)
         await self.write(codes)
 
     async def send(self, channel, cmd, test=False):
@@ -210,10 +220,10 @@ class Becker:
 
             # device check implemented in BeckerCommunicator
             if un > 0:
-                unit = self.db.get_unit(un)
+                unit = await self._db(self.db.get_unit, un)
                 await self.run_codes(ch, unit, cmd, test)
             else:
-                units = self.db.get_all_units()
+                units = await self._db(self.db.get_all_units)
                 for unit in units:
                     await self.run_codes(ch, unit, cmd, test)
 
@@ -274,7 +284,7 @@ class Becker:
     async def list_units(self):
         """Return all configured units as a list."""
         async with self.operation_lock:
-            return self.db.get_all_units()
+            return await self._db(self.db.get_all_units)
 
     @staticmethod
     def _split_channel(channel):
@@ -291,7 +301,7 @@ class Becker:
         """Init unconfigured units in database and send init call"""
         # check if unit is configured
         un, ch = self._split_channel(channel)   # pylint: disable=unused-variable
-        unit = self.db.get_unit(un)
+        unit = await self._db(self.db.get_unit, un)
         if unit[2] == 0:
             _LOGGER.warning(
                 "Unit %s%s with channel %s not registered in database file %s!",
@@ -303,7 +313,7 @@ class Becker:
             # set the unit as configured
             unit[1] = randrange(10, 40, 1)
             unit[2] = 1
-            self.db.set_unit(unit)
+            await self._db(self.db.set_unit, unit)
             # send init call to sync with database (5 required for my Roto cover)
             for init_call_count in range(1,6):
                 _LOGGER.debug(
