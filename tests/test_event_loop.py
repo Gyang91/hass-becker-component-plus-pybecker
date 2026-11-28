@@ -2,7 +2,7 @@
 
 import asyncio
 import threading
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from custom_components.becker import _packet_callback
 from custom_components.becker.pybecker.becker import Becker
@@ -76,3 +76,54 @@ def test_packet_callback_marshals_to_home_assistant_event_loop() -> None:
     assert callback_packet is packet
     # The actual HA dispatcher/event-bus work is deferred to the loop callback.
     assert callback.__name__ == "_dispatch_packet_on_loop"
+
+
+def _controller_recording_db_threads() -> tuple[Becker, list[str]]:
+    """A controller whose database records the thread each call runs on."""
+    becker = Becker.__new__(Becker)
+    becker.operation_lock = asyncio.Lock()
+    becker.communicator = MagicMock()
+    threads: list[str] = []
+
+    def record(result):
+        def call(*_args):
+            threads.append(threading.current_thread().name)
+            return result
+        return call
+
+    unit = ["12345", 10, 1]
+    becker.db = MagicMock()
+    becker.db.get_unit.side_effect = record(unit)
+    becker.db.get_all_units.side_effect = record([unit])
+    becker.db.set_unit.side_effect = record(None)
+    return becker, threads
+
+
+async def test_rf_command_keeps_database_off_the_event_loop() -> None:
+    """Reading and committing the rolling code must not block the loop."""
+    becker, threads = _controller_recording_db_threads()
+    loop_thread = threading.current_thread().name
+
+    await becker.send("1:1", "UP")
+    await becker.send("0:1", "DOWN")
+
+    becker.db.get_unit.assert_called_once_with(1)
+    becker.db.get_all_units.assert_called_once_with()
+    assert becker.db.set_unit.call_count == 2
+    assert threads and loop_thread not in threads
+
+
+async def test_list_and_init_units_keep_database_off_the_event_loop() -> None:
+    becker, threads = _controller_recording_db_threads()
+    becker.db.get_unit.side_effect = None
+    becker.db.get_unit.return_value = ["12345", 0, 0]
+    becker.stop = MagicMock(side_effect=lambda _channel: asyncio.sleep(0))
+    loop_thread = threading.current_thread().name
+
+    await becker.list_units()
+    with patch("custom_components.becker.pybecker.becker.asyncio.sleep") as sleep:
+        sleep.side_effect = lambda _s: asyncio.sleep(0)
+        await becker.init_unconfigured_unit("1:1")
+
+    becker.db.set_unit.assert_called_once()
+    assert threads and loop_thread not in threads
