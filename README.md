@@ -199,7 +199,7 @@ The rolling-code counters live in `centronic-stick.db` in the Home Assistant con
 | Export database file | Download an exact copy of `centronic-stick.db` |
 | Import database file | Back up to `becker_db_backup_<timestamp>.db`, replace the file, reload |
 
-Imports are rejected if they would move a counter backwards or mark a configured unit as unconfigured. Export right before moving, and don't operate covers from the old install afterwards.
+Only administrators can download an export: it holds each cover's rolling-code counter, enough to act as its remote, so keep the file private. Imports are rejected if they would move a counter backwards or mark a configured unit as unconfigured. Export right before moving, and don't operate covers from the old install afterwards.
 
 ## Units and channels
 
