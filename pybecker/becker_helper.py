@@ -469,8 +469,8 @@ class BeckerCommunicator(threading.Thread):
                 self._queue_size,
             )
 
-        attempts = self._retry_max + 1
-        for attempt in range(attempts):
+        attempt = 0
+        while True:
             try:
                 self._write_queue.put(packet, timeout=5)
                 if attempt:
@@ -493,6 +493,7 @@ class BeckerCommunicator(threading.Thread):
                     self._retry_max,
                 )
                 time.sleep(self._retry_delay)
+                attempt += 1
 
     def close(self) -> None:
         """Stop the thread and close the device.

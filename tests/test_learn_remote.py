@@ -499,3 +499,33 @@ def test_press_counter() -> None:
 )
 def test_add_remote_id(existing, learned, expected) -> None:
     assert _add_remote_id(existing, learned) == expected
+
+
+@pytest.mark.usefixtures("mock_becker")
+async def test_packets_after_the_remote_was_recognised_are_ignored(
+    hass: HomeAssistant, mock_config_entry_with_cover: MockConfigEntry
+) -> None:
+    """Once two presses were heard, a press from another remote can't replace the result.
+
+    The packets arrive back to back, before the listening step has ended.
+    """
+    entry = mock_config_entry_with_cover
+    await _setup(hass, entry)
+    _subentry_id, flow_id = await _start_listening(hass, entry)
+    signal = signal_for_entry(entry.entry_id)
+
+    for packet in (
+        _packet("1737B", "2", STOP),
+        _packet("1737B", "2", RELEASE),
+        _packet("1737B", "2", STOP),
+        _packet("2848C", "3", UP),
+        _packet("2848C", "3", RELEASE),
+        _packet("2848C", "3", UP),
+    ):
+        async_dispatcher_send(hass, signal, packet)
+
+    result = await _result(hass, flow_id)
+    assert result["step_id"] == "learn_remote_confirm"
+    assert result["description_placeholders"]["remote_id"] == "1737B"
+    assert result["description_placeholders"]["remote_channel"] == "2"
+    await _stop_listening(hass, flow_id)

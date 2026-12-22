@@ -1,0 +1,5 @@
+[run]
+# pybecker/__main__.py is the vendored library's command-line tool for driving
+# the stick by hand (python -m pybecker). Home Assistant never imports it, so
+# its lines say nothing about the integration.
+omit = */pybecker/__main__.py

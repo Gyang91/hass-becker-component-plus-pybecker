@@ -46,14 +46,9 @@ class TravelCalculator:
     def set_position(self, position: int) -> None:
         """Set position and target of cover."""
         self._travel_to_position = position
-        self.update_position(position)
-
-    def update_position(self, position: int) -> None:
-        """Update known position of cover."""
         self._last_known_position = position
         self._last_known_position_timestamp = time.monotonic()
-        if position == self._travel_to_position:
-            self._position_confirmed = True
+        self._position_confirmed = True
 
     def stop(self) -> None:
         """Stop traveling."""
