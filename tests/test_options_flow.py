@@ -377,3 +377,48 @@ async def test_import_db_uses_offline_swap_when_entry_not_loaded(
     assert result["reason"] == "import_done"
     rows = {r["code"]: r for r in read_units(real_db)}
     assert rows["1737b"]["increment"] == 901
+
+
+async def test_import_db_swaps_live_database_under_the_operation_lock(
+    hass: HomeAssistant,
+    mock_becker,
+    real_db: str,
+    tmp_path: Path,
+    uploaded_file: Path,
+    mock_process_uploaded_file: MagicMock,
+) -> None:
+    """While the integration runs, the database is swapped through the running controller.
+
+    The swap holds the controller's operation lock, so no RF command can use the
+    rolling codes halfway through the replacement.
+    """
+    mock_becker.operation_lock = asyncio.Lock()
+    entry = await _setup(hass, real_db, mock_becker)
+    replacement = tmp_path / "live-replacement.db"
+    Database(str(replacement)).conn.close()
+    apply_units(str(replacement), [{"code": "1737b", "increment": 902, "configured": 1}])
+    uploaded_file.write_bytes(replacement.read_bytes())
+    lock_held = []
+
+    def swap(becker, db_path, path, backup) -> None:
+        lock_held.append(becker.operation_lock.locked())
+
+    form = await _open_import(hass, entry, "import_db")
+    with (
+        patch("custom_components.becker.config_flow._swap_live_db", side_effect=swap) as live,
+        patch("custom_components.becker.config_flow._swap_db") as offline,
+    ):
+        result = await hass.config_entries.options.async_configure(
+            form["flow_id"], {"upload": str(uuid4())}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "import_done"
+    offline.assert_not_called()
+    live.assert_called_once()
+    becker, db_path, path, _backup = live.call_args.args
+    assert becker is mock_becker
+    assert db_path == Path(real_db)
+    assert path == uploaded_file
+    assert lock_held == [True]

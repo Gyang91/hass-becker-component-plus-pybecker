@@ -384,3 +384,60 @@ def test_remove_stale_cover_devices_removes_all_deleted_covers() -> None:
 
     registry.async_remove_device.assert_called_once_with("stale")
 
+
+
+async def test_setup_skips_subentries_of_an_unknown_type(hass, mock_becker) -> None:
+    """A sub-entry type this version does not know (e.g. after a downgrade) is left alone.
+
+    Only the cover gets a unit, a cover entity and a pair button; setup does not fail.
+    """
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.const import CONF_DEVICE, CONF_FILENAME
+    from homeassistant.helpers import entity_registry as er
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.becker.const import (
+        CONF_CHANNEL,
+        CONF_CONNECTION_TYPE,
+        CONNECTION_TYPE_SERIAL,
+        DEFAULT_DB_FILENAME,
+        DOMAIN,
+        SUBENTRY_TYPE_COVER,
+    )
+
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            CONF_CONNECTION_TYPE: CONNECTION_TYPE_SERIAL,
+            CONF_DEVICE: "/dev/ttyUSB0",
+            CONF_FILENAME: DEFAULT_DB_FILENAME,
+        },
+        unique_id="/dev/ttyUSB0",
+        subentries_data=[
+            {
+                "subentry_type": SUBENTRY_TYPE_COVER,
+                "title": "Kitchen",
+                "unique_id": "1",
+                "data": {CONF_CHANNEL: "1", "friendly_name": "Kitchen"},
+            },
+            {
+                "subentry_type": "future_type",
+                "title": "Something newer",
+                "unique_id": "future-1",
+                "data": {},
+            },
+        ],
+    )
+    entry.add_to_hass(hass)
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    mock_becker.init_unconfigured_unit.assert_awaited_once_with("1", name="Kitchen")
+    platforms = sorted(
+        e.domain
+        for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if e.domain in ("cover", "button")
+    )
+    assert platforms == ["button", "cover"]

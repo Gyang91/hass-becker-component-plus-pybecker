@@ -153,3 +153,8 @@ def test_import_units_rolls_back_duplicate_code(tmp_path: Path) -> None:
 
     assert db.get_unit(1) == before
     db.conn.close()
+
+
+def test_database_validation_rejects_a_file_sqlite_cannot_open(tmp_path: Path) -> None:
+    """An upload that vanished (or a path that never existed) is invalid, not a crash."""
+    assert is_valid_becker_db(tmp_path / "missing" / "upload.db") is False

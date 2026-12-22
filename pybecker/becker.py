@@ -178,9 +178,10 @@ class Becker:
         if mt:
             _LOGGER.info("Moving %s for %s seconds..." % (mt.group(1), mt.group(2)))
             # move down/up for a specific time
+            # The pattern above only matches UP or DOWN.
             if mt.group(1) == "UP":
                 code = generate_code(channel, unit, COMMAND_UP)
-            elif mt.group(1) == "DOWN":
+            else:
                 code = generate_code(channel, unit, COMMAND_DOWN)
 
             unit[1] += 1

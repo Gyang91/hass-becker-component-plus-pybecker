@@ -243,3 +243,18 @@ def test_output_handles_never_and_previously_executed_units(
     assert "1737b" in caplog.text
     assert "(unknown)" in caplog.text
     db.close()
+
+
+def test_get_all_units_returns_only_configured_units(tmp_path: Path) -> None:
+    """Configured units come back as [code, increment, configured], sorted by code."""
+    db = Database(str(tmp_path / "centronic-stick.db"))
+    db.import_units(
+        [
+            {"code": "1737d", "increment": 7, "configured": 1},
+            {"code": "1737b", "increment": 42, "configured": 1},
+        ]
+    )
+
+    # 1737c, 1737e and 1737f stay unconfigured and are left out.
+    assert db.get_all_units() == [["1737b", 42, 1], ["1737d", 7, 1]]
+    db.close()

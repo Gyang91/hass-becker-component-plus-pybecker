@@ -466,13 +466,12 @@ class BeckerEntity(BeckerStickEntity, CoverEntity, RestoreEntity):
         """
         # unsubscribe outdated pending callbacks
         self._callbacks.pop('travel_stop', lambda: None)()
-        # schedule callback to stop travelling at end of travel
+        # schedule callback to stop travelling at end of travel. Delays are
+        # travel or tilt times, which are never negative.
         if delay is not None:
-            # Stop now or later
-            if delay >= 0:
-                self._callbacks['travel_stop'] = async_call_later(
-                    self.hass, delay, self._async_stop_travel
-                )
+            self._callbacks['travel_stop'] = async_call_later(
+                self.hass, delay, self._async_stop_travel
+            )
 
     async def _async_message_received(self, packet):
         """Handle received packets."""

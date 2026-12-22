@@ -139,3 +139,74 @@ def test_wall_clock_step_back_does_not_hold_rf_commands() -> None:
         communicator.join(timeout=1)
 
     assert connection.written == [b"first", b"second"]
+
+
+class _BusyAirConnection(_RecordingConnection):
+    """Hears one RF packet from a remote, then silence."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.reads = 0
+
+    def read(self) -> bytes:
+        self.reads += 1
+        return b"\x02rf traffic\x03" if self.reads == 1 else b""
+
+
+def test_received_traffic_holds_back_the_next_command() -> None:
+    """A command waits until the stick has been quiet for the protocol timeout.
+
+    Sending into a remote's transmission would garble both.
+    """
+    from unittest.mock import patch
+
+    connection = _BusyAirConnection()
+    communicator = _build_communicator(connection)
+    communicator._write_queue.put(b"rf-packet")
+    clock = [1000.0]
+    sent_at = []
+    heard_at = []
+    connection.write = lambda packet: sent_at.append(clock[0])
+    hear = connection.read
+
+    def read() -> bytes:
+        data = hear()
+        if data:
+            heard_at.append(clock[0])
+        return data
+
+    connection.read = read
+
+    def monotonic() -> float:
+        clock[0] += 0.05
+        return clock[0]
+
+    with (
+        patch("custom_components.becker.pybecker.becker_helper.time.monotonic", monotonic),
+        patch("custom_components.becker.pybecker.becker_helper.time.sleep"),
+    ):
+        communicator.stop()
+        communicator.run()
+
+    assert len(heard_at) == 1
+    assert len(sent_at) == 1
+    # Without the hold the packet would go out on the first loop, 0.05 s later.
+    assert sent_at[0] - heard_at[0] >= 0.3
+
+
+def test_without_a_packet_callback_the_stick_is_not_read() -> None:
+    """Without a listener nothing reads the stick, and commands are still sent."""
+    connection = _RecordingConnection()
+    connection.read = lambda: (_ for _ in ()).throw(AssertionError("read"))
+    communicator = _build_communicator(connection)
+    communicator._callback = None
+    communicator._write_queue.put(b"rf-packet")
+
+    communicator.start()
+    deadline = time.monotonic() + 2
+    while not connection.written and time.monotonic() < deadline:
+        time.sleep(0.05)
+    communicator.stop()
+    communicator.join(timeout=1)
+
+    assert connection.written == [b"rf-packet"]

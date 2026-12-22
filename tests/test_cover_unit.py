@@ -613,3 +613,118 @@ async def test_template_invalid_result_keeps_current_position() -> None:
 
     assert entity.current_cover_position == before
     entity.async_schedule_update_ha_state.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    [{}, {"current_position": None}],
+    ids=["no_position_attribute", "position_none"],
+)
+async def test_added_to_hass_without_restorable_position_defaults_to_closed(
+    attributes,
+) -> None:
+    """A previous state without a usable position (e.g. it was unavailable) is not restored."""
+    entity = _entity()
+    entity._tc._last_known_position = None
+    entity.async_get_last_state = AsyncMock(
+        return_value=SimpleNamespace(attributes=attributes)
+    )
+    entity.async_on_remove = MagicMock()
+    entity.hass = MagicMock()
+
+    with patch(
+        "custom_components.becker.cover.async_dispatcher_connect",
+        return_value=MagicMock(),
+    ):
+        await entity.async_added_to_hass()
+
+    assert entity.current_cover_position == CLOSED_POSITION
+
+
+@pytest.mark.parametrize("target", [OPEN_POSITION, CLOSED_POSITION])
+async def test_set_position_to_an_end_needs_no_scheduled_stop(target) -> None:
+    """The motor stops by itself at the ends; only a partial move gets a stop."""
+    entity = _entity()
+    entity._tc.set_position(50)
+    entity._update_scheduled_ha_state_callback = MagicMock()
+    stops = []
+    real = entity._update_scheduled_stop_travel_callback
+    entity._update_scheduled_stop_travel_callback = lambda delay=None: (
+        stops.append(delay),
+        real(None),
+    )
+
+    await entity.async_set_cover_position(**{ATTR_POSITION: target})
+
+    # Only the reset at the start of the movement, no stop with a delay.
+    assert stops == [None]
+
+
+def test_template_cover_travel_leaves_position_to_the_template() -> None:
+    """With a state template the calculator is not started: the template reports the position."""
+    entity = _entity(template=MagicMock())
+    entity._tc.set_position(50)
+    entity._update_scheduled_ha_state_callback = MagicMock()
+
+    travel_time = entity._travel_to_position(OPEN_POSITION)
+
+    assert travel_time == 5.0
+    assert entity.current_cover_position == 50
+    assert entity.is_opening is False
+    entity._update_scheduled_ha_state_callback.assert_not_called()
+
+
+def test_state_update_with_zero_delay_updates_once() -> None:
+    """A delay of 0 updates the state now and schedules no later refresh."""
+    entity = _entity()
+    entity.async_schedule_update_ha_state = MagicMock()
+    entity.hass = MagicMock()
+
+    with patch("custom_components.becker.cover.async_call_later") as call_later:
+        entity._update_scheduled_ha_state_callback(0)
+
+    entity.async_schedule_update_ha_state.assert_called_once()
+    call_later.assert_not_called()
+    assert "update_ha" not in entity._callbacks
+
+
+async def test_remote_release_does_not_stop_a_cover_that_is_not_a_tilt_blind() -> None:
+    """RELEASE inside the tilt window only stops tilt blinds."""
+    entity = _entity(tilt_blind=False, remote_id="1737B:1")
+    entity._travel_stop = MagicMock()
+    entity._tilt_timeout = 200
+
+    with patch("custom_components.becker.cover.time.monotonic", return_value=100):
+        await entity._async_message_received(_packet(command=b"0", argument=b"0"))
+
+    entity._travel_stop.assert_not_called()
+
+
+async def test_remote_unknown_command_is_ignored() -> None:
+    """A command the cover does not act on (here: pairing) leaves it alone."""
+    entity = _entity(remote_id="1737B:1")
+    entity._travel_stop = MagicMock()
+    entity._travel_to_position = MagicMock()
+
+    await entity._async_message_received(_packet(command=b"8", argument=b"0"))
+
+    entity._travel_stop.assert_not_called()
+    entity._travel_to_position.assert_not_called()
+
+
+async def test_yaml_platform_config_starts_an_import_flow() -> None:
+    """A legacy `cover: - platform: becker` block is handed to the import flow."""
+    from homeassistant.config_entries import SOURCE_IMPORT
+
+    from custom_components.becker.const import DOMAIN
+    from custom_components.becker.cover import async_setup_platform
+
+    hass = MagicMock()
+    config = {"platform": "becker", "covers": {}}
+
+    await async_setup_platform(hass, config, MagicMock())
+
+    hass.config_entries.flow.async_init.assert_called_once_with(
+        DOMAIN, context={"source": SOURCE_IMPORT}, data=config
+    )
+    hass.async_create_task.assert_called_once()

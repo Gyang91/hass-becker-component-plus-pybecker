@@ -613,3 +613,56 @@ def test_communicator_constructor_initializes_runtime_state() -> None:
     assert communicator._force_stop_flag.is_set() is False
     assert communicator._last_available is None
 
+
+
+def _broken_connection(transport) -> BeckerConnection:
+    connection = BeckerConnection.__new__(BeckerConnection)
+    connection._device = "/dev/ttyUSB0"
+    connection._is_serial = True
+    connection._connection = transport
+    connection._last_rebuild_attempt = 0.0
+    return connection
+
+
+def test_connection_write_reopens_even_when_close_fails() -> None:
+    """An unplugged stick can fail on close too; the write is still retried."""
+    transport = MagicMock()
+    transport.is_open = True
+    transport.write.side_effect = [OSError("gone"), None]
+    transport.close.side_effect = OSError("already gone")
+    connection = _broken_connection(transport)
+    connection._open = MagicMock()
+
+    connection.write(b"packet")
+
+    assert connection._open.call_count == 2
+    assert transport.write.call_count == 2
+
+
+def test_connection_read_returns_nothing_when_close_also_fails() -> None:
+    """A failed read whose close fails too returns no data instead of raising."""
+    transport = MagicMock()
+    transport.is_open = True
+    transport.read.side_effect = OSError("gone")
+    transport.close.side_effect = OSError("already gone")
+    connection = _broken_connection(transport)
+    connection._open = MagicMock()
+
+    assert connection.read() == b""
+    transport.close.assert_called_once()
+
+
+def test_close_does_not_force_a_thread_that_drained() -> None:
+    """A thread that finished sending within the grace period is not force-stopped."""
+    communicator = _communicator()
+    connection = MagicMock()
+    communicator._connection = connection
+    communicator.stop = MagicMock()
+    communicator.join = MagicMock()
+    communicator.is_alive = MagicMock(return_value=False)
+
+    communicator.close()
+
+    communicator.join.assert_called_once_with(timeout=5)
+    assert not communicator._force_stop_flag.is_set()
+    connection.close.assert_called_once()
