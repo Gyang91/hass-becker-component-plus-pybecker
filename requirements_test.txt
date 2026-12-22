@@ -6,9 +6,3 @@
 pytest-homeassistant[bluetooth]==2026.12.0
 pyserial==3.5
 pytest-cov==7.1.0
-# Not used directly. home-assistant-bluetooth pulls habluetooth without a
-# version, and habluetooth 10.0 renamed recover_adapter, which the Home
-# Assistant test plugin's mock_bluetooth_adapters fixture still patches: every
-# test then errors at setup. Unpin (and drop the Dependabot ignore) once the
-# plugin patches the new name.
-habluetooth==9.0.0
