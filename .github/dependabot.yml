@@ -6,10 +6,6 @@ version: 2
 updates:
   - package-ecosystem: pip
     directory: /
-    ignore:
-      # See requirements_test.txt: the test plugin breaks on habluetooth 10.
-      - dependency-name: habluetooth
-        versions: [">=10"]
     # A new version waits a week: compromised releases are usually
     # caught and pulled within days. Security updates do not wait.
     cooldown:
