@@ -223,7 +223,7 @@ class BeckerEntity(BeckerStickEntity, CoverEntity, RestoreEntity):
             manufacturer=MANUFACTURER,
         )
         if parent_device_id is not None:
-            device_info["via_device_id"] = parent_device_id
+            device_info.via_device_id = parent_device_id
         self._attr_device_info = device_info
         self._attr[CONF_CHANNEL] = str(channel)
         self._cover_features = COVER_FEATURES
