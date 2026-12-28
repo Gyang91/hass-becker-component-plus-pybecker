@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.3](https://github.com/Gyang91/hass-becker-component-plus-pybecker/compare/v1.3.2...v1.3.3) (2026-12-28)
+
+
+### Bug Fixes
+
+* Set the parent device through the DeviceInfo attribute ([d4fb37e](https://github.com/Gyang91/hass-becker-component-plus-pybecker/commit/d4fb37ebccee3ec2a281dce622c65e70648cdc4d))
+
 ## [1.3.2](https://github.com/Gyang91/hass-becker-component-plus-pybecker/compare/v1.3.1...v1.3.2) (2026-11-28)
 
 
