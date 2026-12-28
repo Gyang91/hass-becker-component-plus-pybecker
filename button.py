@@ -51,7 +51,7 @@ class BeckerPairButton(BeckerStickEntity, ButtonEntity):
             manufacturer=MANUFACTURER,
         )
         if parent_device_id is not None:
-            device_info["via_device_id"] = parent_device_id
+            device_info.via_device_id = parent_device_id
         self._attr_device_info = device_info
 
     async def async_press(self):
